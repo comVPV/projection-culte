@@ -694,6 +694,8 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/monitor/open' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req)).toString() || '{}');
         const x = parseInt(b.x, 10) || 0, y = parseInt(b.y, 10) || 0;
+        const PAGES = { monitor: 'output.html?monitor=1', green: 'output.html?bg=green', black: 'output.html?bg=black', screen: 'output.html?screen=1' };
+        const page = PAGES[b.page] || PAGES.monitor;
         const E = process.env, cands = process.platform === 'win32'
           ? [E.ProgramFiles + '\\Google\\Chrome\\Application\\chrome.exe', E['ProgramFiles(x86)'] + '\\Google\\Chrome\\Application\\chrome.exe', E.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe', E['ProgramFiles(x86)'] + '\\Microsoft\\Edge\\Application\\msedge.exe', E.ProgramFiles + '\\Microsoft\\Edge\\Application\\msedge.exe']
           : process.platform === 'darwin'
@@ -703,7 +705,7 @@ const server = http.createServer(async (req, res) => {
         if (!exe) return send(res, 200, { ok: false, error: 'Chrome ou Edge introuvable sur cet ordinateur. Installe Google Chrome, ou utilise la méthode OBS (projecteur de source).' });
         if (monitorProc) { try { monitorProc.kill(); } catch (e) {} monitorProc = null; }
         const prof = path.join(DATA, 'monitor-profile');
-        monitorProc = require('child_process').spawn(exe, ['--app=http://localhost:' + PORT + '/output.html?monitor=1', '--kiosk', '--user-data-dir=' + prof, '--window-position=' + x + ',' + y, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-infobars', '--overscroll-history-navigation=0'], { stdio: 'ignore', detached: false });
+        monitorProc = require('child_process').spawn(exe, ['--app=http://localhost:' + PORT + '/' + page, '--kiosk', '--user-data-dir=' + prof, '--window-position=' + x + ',' + y, '--window-size=1280,720', '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required', '--disable-infobars', '--overscroll-history-navigation=0'], { stdio: 'ignore', detached: false });
         monitorProc.on('exit', () => { monitorProc = null; }); monitorProc.on('error', () => { monitorProc = null; });
         return send(res, 200, { ok: true });
       }

@@ -35,6 +35,8 @@ Adresse `http://IP-DE-LA-REGIE:8080/output.html?monitor=1` : affiche en plein é
 
 Sans navigateur : Réglages → « Ouvrir le moniteur du prédicateur » lance une fenêtre plein écran (Chrome ou Edge) sur l'écran choisi (position X de l'écran : 0 principal, 1920 second écran à droite). Autre méthode : OBS, source Navigateur + clic droit → Projecteur de source (plein écran).
 
+Sortie live pour un ATEM : Réglages → « Cette sortie affiche » → « Sortie live — fond vert » (ou fond noir), choisis la position de l'écran puis « Ouvrir cette sortie ». Branche cette sortie sur une entrée HDMI de l'ATEM et active la clé chroma (vert) ou la clé de luminance (noir). Le moniteur du prédicateur peut alors s'ouvrir sur une tablette (adresse `…/output.html?monitor=1`).
+
 ## Parcourir la Bible
 Onglet Verset : tape « Jean » pour voir Jean, 1 Jean, 2 Jean, 3 Jean ; touche un livre, puis un chapitre, puis un verset.
 Un verset touché est **sélectionné** ; il part à l'écran avec **▶ Projeter** (ou Entrée). Option « Projection directe » dans Réglages.
