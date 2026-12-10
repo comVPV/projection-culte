@@ -1,6 +1,6 @@
 {
   "name": "culte-projection",
-  "version": "0.5.6",
+  "version": "0.6.0",
   "description": "Projection de versets, paroles et diapos pour le culte (OBS / vMix)",
   "main": "server.js",
   "scripts": {

@@ -77,7 +77,7 @@ const state = {
     lower: { on: false, title: '', sub: '', sec: '', until: 0 },
   },
   theme: mergeTheme(saved.theme),
-  prefs: { versions: ['lsg1910', 'kjv'], autoHide: true, directClick: false, backupDir: '', lowerSecs: 30, ...(saved.prefs || {}) },
+  prefs: { versions: ['lsg1910', 'kjv'], autoHide: true, directClick: false, backupDir: '', lowerSecs: 30, setup: { done: false, profile: '' }, ...(saved.prefs || {}) },
   plan: normPlan(saved.plan),
   lowers: Array.isArray(saved.lowers) ? saved.lowers : [],
   chrono: { running: false, base: 0, startedAt: 0, visible: true, now: 0 },
@@ -335,6 +335,7 @@ function handle(cmd, a) {
       if (typeof a.password === 'string') c.password = a.password;
       obs.configure(c); break;
     }
+    case 'setup.set': state.prefs.setup = { done: !!a.done, profile: String(a.profile || '').slice(0, 20) }; break;
     case 'step': step(a.dir > 0 ? 1 : -1, a); break;
     // ----- déroulé -----
     case 'plan.add': {
@@ -694,7 +695,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/monitor/open' && req.method === 'POST') {
         const b = JSON.parse((await readBody(req)).toString() || '{}');
         const x = parseInt(b.x, 10) || 0, y = parseInt(b.y, 10) || 0;
-        const PAGES = { monitor: 'output.html?monitor=1', green: 'output.html?bg=green', black: 'output.html?bg=black', screen: 'output.html?screen=1' };
+        const PAGES = { all: 'output.html', monitor: 'output.html?monitor=1', green: 'output.html?bg=green', black: 'output.html?bg=black', screen: 'output.html?screen=1' };
         const page = PAGES[b.page] || PAGES.monitor;
         const E = process.env, cands = process.platform === 'win32'
           ? [E.ProgramFiles + '\\Google\\Chrome\\Application\\chrome.exe', E['ProgramFiles(x86)'] + '\\Google\\Chrome\\Application\\chrome.exe', E.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe', E['ProgramFiles(x86)'] + '\\Microsoft\\Edge\\Application\\msedge.exe', E.ProgramFiles + '\\Microsoft\\Edge\\Application\\msedge.exe']

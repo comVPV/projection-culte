@@ -1,4 +1,4 @@
-# Projection du culte — version 0.5
+# Projection du culte — version 0.6
 
 Verset, paroles de chants, images/annonces et déroulé du culte, en calques
 transparents pour OBS et vMix. Fonctionne sous Windows et Mac.
@@ -17,6 +17,10 @@ transparents pour OBS et vMix. Fonctionne sous Windows et Mac.
   Il faut que l'ordinateur de la régie ait accès à Internet à ce moment-là.
 - **Depuis une version plus ancienne (0.3 ou moins)** : décompresse la nouvelle version dans un nouveau dossier,
   puis **copie ton ancien dossier `data`** dans le nouveau (en remplaçant).
+
+## Assistant de démarrage et sorties vidéo (v0.6)
+Au premier lancement, un assistant demande ton matériel (un écran, OBS, vMix, ATEM / Web Presenter, autre) et affiche les étapes de branchement avec les bonnes adresses. Il se relance depuis Réglages (« Assistant de démarrage »).
+Réglages → « Mes sorties vidéo » : écran de salle, moniteur du prédicateur, live transparent / fond vert / fond noir, régie. Chaque sortie a « Ouvrir en plein écran » (sur l'écran choisi), « Copier l'adresse » et, pour le moniteur et la régie, un QR code à scanner avec une tablette ou un téléphone.
 
 ## Brancher OBS / vMix (machine de diffusion)
 Onglet **Réglages** de la régie : les adresses y sont listées avec un bouton « Copier ».

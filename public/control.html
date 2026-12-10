@@ -200,13 +200,10 @@
 
     <!-- ================= RÉGLAGES ================= -->
     <div class="tab" id="t-set">
-      <div class="lbl">Adresses à coller dans OBS / vMix / navigateurs</div>
-      <table id="urls"></table>
-      <div class="lbl">Sortie vidéo sans navigateur (moniteur du prédicateur ou sortie live pour l'ATEM)</div>
-      <div class="hint">Ouvre la page choisie en plein écran, sans barre d'adresse, sur l'écran de ton choix (nécessite Chrome ou Edge sur cet ordinateur). Position de l'écran : 0 = écran principal ; pour un second écran placé à droite d'un écran 1920 px de large, mets 1920 ; à gauche, −1920. Pour fermer : Alt+F4 (Windows) ou Cmd+Q (Mac), ou le bouton Fermer.</div>
-      <div class="row"><label>Cette sortie affiche <select id="mon-page" style="width:auto;display:inline-block"><option value="monitor">Moniteur du prédicateur</option><option value="green">Sortie live — fond vert (clé chroma ATEM)</option><option value="black">Sortie live — fond noir (clé de luminance ATEM)</option><option value="screen">Écran de l'église (avec fond)</option></select></label></div>
-      <div class="row"><label>Position X de l'écran <input type="number" id="mon-x" value="1920" style="width:100px;display:inline-block"></label><button id="mon-open" class="primary sm">🖥 Ouvrir cette sortie</button><button id="mon-close" class="sm">Fermer</button></div>
-      <div class="hint">OBS : source « Navigateur », 1920×1080. vMix : Add Input → Web Browser. Ajoute <code>?bg=green</code> si la transparence pose problème.</div>
+      <div class="row" style="margin-top:0"><b style="flex:1">Mes sorties vidéo</b><button class="sm" id="wiz-open">🧭 Assistant de démarrage</button></div>
+      <div class="hint">Chaque sortie est une image prête à brancher. « Ouvrir en plein écran » la lance sur l'écran de ton choix (Chrome ou Edge requis) ; « Copier » donne l'adresse à coller dans OBS, vMix ou tout logiciel avec une source navigateur.</div>
+      <div class="row"><label>Position X de l'écran <input type="number" id="mon-x" value="1920" style="width:100px;display:inline-block"></label><span class="hint" style="margin:0">0 = écran principal, 1920 = écran à droite, −1920 = à gauche</span><button id="mon-close" class="sm">Fermer la fenêtre ouverte</button></div>
+      <div id="outs"></div>
 
       <details open><summary>Préférences de la régie</summary>
         <div class="row"><label><input type="checkbox" id="p-auto"> Masquer automatiquement quand je change d'onglet (Verset / Chants / Images)</label></div>
@@ -311,6 +308,7 @@
 </main>
 <div class="toast" id="toast"></div>
 
+<script src="/vendor/qrcode.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const el = h => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; };
@@ -1014,8 +1012,7 @@ function syncTheme() {
 $('#threset').onclick = () => { if (confirm('Remettre toute l\'apparence par défaut ?')) send('theme.reset'); };
 $('#guide').onchange = e => send('guide.set', { on: e.target.checked });
 $('#p-auto').onchange = e => send('prefs.set', { key: 'autoHide', value: e.target.checked });
-try { const x = localStorage.getItem('monx'); if (x !== null) $('#mon-x').value = x; const pg = localStorage.getItem('monpage'); if (pg) $('#mon-page').value = pg; } catch (e) {}
-$('#mon-open').onclick = async () => { try { localStorage.setItem('monx', $('#mon-x').value); localStorage.setItem('monpage', $('#mon-page').value); } catch (e) {} const j = await api('/api/monitor/open', { method: 'POST', body: JSON.stringify({ x: $('#mon-x').value, page: $('#mon-page').value }) }); toast(j.ok ? 'Moniteur ouvert' : j.error); };
+try { const x = localStorage.getItem('monx'); if (x !== null) $('#mon-x').value = x; } catch (e) {}
 $('#mon-close').onclick = () => api('/api/monitor/close', { method: 'POST', body: '{}' });
 function obsForm() { return { enabled: $('#o-en').checked, host: $('#o-host').value, port: $('#o-port').value, scene: $('#o-scene').value, camSource: $('#o-cam').value, shiftX: $('#o-shift').value, ...($('#o-pw').value ? { password: $('#o-pw').value } : {}) }; }
 $('#o-save').onclick = () => { send('obs.set', obsForm()); $('#o-pw').value = ''; toast('Réglages OBS enregistrés'); };
@@ -1036,15 +1033,84 @@ $('#p-lsecs').onchange = e => send('prefs.set', { key: 'lowerSecs', value: e.tar
 $('#p-direct').onchange = e => send('prefs.set', { key: 'directClick', value: e.target.checked });
 $('#pvsel').onchange = e => { $('#pv').src = e.target.value; };
 
+// ---------- assistant de démarrage ----------
+const WIZ = [
+  { k: 'solo', ic: '🖥', t: 'Un écran ou un vidéoprojecteur', d: 'Pas de live : on projette seulement dans la salle.' },
+  { k: 'obs', ic: '🎬', t: 'Live avec OBS', d: 'OBS sur cet ordinateur ou un autre.' },
+  { k: 'vmix', ic: '🎛', t: 'Live avec vMix', d: 'vMix sur un ordinateur Windows.' },
+  { k: 'atem', ic: '🎚', t: 'Mélangeur matériel (ATEM…) / Web Presenter', d: 'Le live part d\'un boîtier, sans logiciel.' },
+  { k: 'other', ic: '🔌', t: 'Autre logiciel de live', d: 'Streamlabs, Wirecast, XSplit, Zoom, etc.' },
+];
+function wizSteps(k) {
+  const u = p => '<code style="word-break:break-all">' + esc(BASE + p) + '</code>';
+  const out = {
+    solo: ['Branche l\'écran ou le vidéoprojecteur à cet ordinateur (réglage « étendre l\'affichage »).', 'Dans <b>Réglages → Mes sorties vidéo</b>, indique la position de l\'écran puis clique <b>« Ouvrir en plein écran »</b> sur « Écran de salle ».', 'Projette ensuite depuis la régie : versets, chants, annonces.'],
+    obs: ['Dans OBS : Sources → + → <b>Navigateur</b>, adresse ' + u('/output.html') + ', largeur 1920, hauteur 1080. Place-la <b>au-dessus</b> de la caméra.', 'Pour recadrer la caméra automatiquement : dans OBS, Outils → Serveur WebSocket → Activer. Puis Réglages de la régie → « Pilotage automatique d\'OBS ».', 'Si la transparence pose problème, utilise l\'adresse « fond vert » avec un filtre Clé chroma.'],
+    vmix: ['Dans vMix : Add Input → <b>Web Browser</b>, adresse ' + u('/output.html') + ', 1920 × 1080.', 'Place-la en calque (Overlay) au-dessus de la caméra.', 'Si la transparence pose problème, prends l\'adresse « fond vert » et active la clé chroma sur cette entrée.'],
+    atem: ['Relie la sortie vidéo de l\'ordinateur à une entrée de l\'ATEM (HDMI, ou SDI avec un convertisseur selon le modèle).', 'Dans <b>Réglages → Mes sorties vidéo</b>, ouvre <b>« Live — fond vert »</b> en plein écran sur cette sortie (ou « fond noir » pour la clé de luminance).', 'Dans l\'ATEM : Upstream Key sur cette entrée, mode <b>Chroma</b> (ou Luma). Le live part ensuite du boîtier ou du Web Presenter.', 'Le recadrage automatique de la caméra n\'existe qu\'avec OBS.'],
+    other: ['Ajoute une source <b>navigateur</b> (ou page web) de 1920 × 1080 avec l\'adresse ' + u('/output.html') + ', au-dessus de la caméra.', 'Si le logiciel ne gère pas la transparence : adresse « fond vert » et clé chroma.'],
+  }[k];
+  return '<ol style="padding-left:20px;line-height:1.55">' + out.map(x => '<li style="margin:6px 0">' + x + '</li>').join('') + '</ol>';
+}
+function openWizard() {
+  const o = modal('Assistant de démarrage', '', [{ label: 'Plus tard', fn: () => { send('setup.set', { done: true, profile: (S.prefs.setup || {}).profile || '' }); } }]);
+  const mb = o.querySelector('.mb');
+  const stepA = () => {
+    mb.innerHTML = '<div class="hint">Que veux-tu faire avec l\'appli ? Tu pourras relancer cet assistant à tout moment.</div>';
+    WIZ.forEach(w => { const c = el('<button style="display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px"><b>' + w.ic + ' ' + w.t + '</b><br><span class="hint">' + w.d + '</span></button>'); c.onclick = () => stepB(w); mb.appendChild(c); });
+  };
+  const stepB = w => {
+    send('setup.set', { done: true, profile: w.k });
+    mb.innerHTML = '<div style="font-size:16px"><b>' + w.ic + ' ' + w.t + '</b></div>' + wizSteps(w.k) +
+      '<div class="lbl">Écran du prédicateur (facultatif)</div><div class="hint">Ouvre le moniteur sur une tablette ou un autre appareil du réseau : scanne le QR code, ou ouvre-le en plein écran sur un écran branché ici.</div><div class="row"></div>';
+    const bar = mb.querySelector('.row');
+    const b1 = el('<button class="sm">QR code du moniteur</button>'); b1.onclick = () => qrModal('Moniteur du prédicateur', BASE + '/output.html?monitor=1');
+    const b2 = el('<button class="sm">Ouvrir sur un écran branché</button>'); b2.onclick = () => { $('#tabs button[data-t=set]').click(); o.remove(); };
+    const b3 = el('<button class="sm">◀ Changer de choix</button>'); b3.onclick = stepA;
+    bar.append(b1, b2, b3);
+  };
+  stepA();
+}
+
+let BASE = '';
+const OUTS = [
+  { k: 'screen', t: 'Écran de salle', d: 'Vidéoprojecteur ou télé de l\'assemblée : versets, paroles et annonces avec le fond.', u: '/output.html?screen=1', win: true },
+  { k: 'monitor', t: 'Moniteur du prédicateur', d: 'Verset en plein écran et chrono. Peut aussi s\'ouvrir sur une tablette (scanne le QR).', u: '/output.html?monitor=1', win: true, qr: true },
+  { k: 'all', t: 'Live — incrustation transparente', d: 'Pour OBS, vMix, Streamlabs, Wirecast : source navigateur 1920×1080, par-dessus la caméra.', u: '/output.html' },
+  { k: 'green', t: 'Live — fond vert', d: 'Pour un mélangeur matériel (ATEM…) ou si la transparence pose problème : clé chroma.', u: '/output.html?bg=green', win: true },
+  { k: 'black', t: 'Live — fond noir', d: 'Même usage, avec la clé de luminance (Luma key).', u: '/output.html?bg=black', win: true },
+  { k: 'ctl', t: 'Régie sur téléphone ou tablette', d: 'Pilote tout depuis un autre appareil du même réseau (scanne le QR).', u: '/', qr: true },
+];
+const OUTS2 = [['Versets seuls', '/output.html?layer=verse'], ['Paroles seules', '/output.html?layer=lyrics'], ['Images / vidéos seules', '/output.html?layer=media'], ['Bandeaux seuls', '/output.html?layer=lower']];
+function qrModal(title, url) {
+  if (typeof qrcode === 'undefined') return toast('QR code indisponible');
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  modal(title, '<div style="text-align:center;background:#fff;padding:14px;border-radius:10px">' + q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }).replace('<svg', '<svg style="width:260px;height:260px"') + '</div><div class="hint" style="text-align:center;margin-top:8px"><code>' + esc(url) + '</code><br>Appareil sur le même Wi-Fi ou réseau que cet ordinateur.</div>', [{ label: 'Fermer' }]);
+}
+async function openOut(page) {
+  try { localStorage.setItem('monx', $('#mon-x').value); } catch (e) {}
+  const j = await api('/api/monitor/open', { method: 'POST', body: JSON.stringify({ x: $('#mon-x').value, page }) });
+  toast(j.ok ? 'Sortie ouverte' : j.error);
+}
 async function buildUrls() {
   const info = await api('/api/info'); const host = info.ips[0] || location.hostname;
-  const base = 'http://' + host + ':' + info.port;
-  const rows = [['Tout-en-un (recommandé)', '/output.html'], ['Moniteur du prédicateur (verset plein écran + chrono)', '/output.html?monitor=1'], ['Écran auxiliaire (fond vidéo + paroles/versets)', '/output.html?screen=1'],
-    ['Versets seuls', '/output.html?layer=verse'], ['Paroles seules', '/output.html?layer=lyrics'], ['Images / vidéos seules', '/output.html?layer=media'], ['Bandeaux seuls', '/output.html?layer=lower'], ['Tout-en-un, fond vert', '/output.html?bg=green']];
-  $('#urls').innerHTML = rows.map(r => '<tr><td>' + r[0] + '</td><td><code>' + base + r[1] + '</code></td><td><button class="sm" data-c="' + base + r[1] + '">Copier</button></td></tr>').join('') +
-    '<tr><td>Régie (téléphone / tablette)</td><td><code>' + base + '/</code></td><td></td></tr>';
-  $('#urls').onclick = e => { const c = e.target.dataset.c; if (c) { navigator.clipboard && navigator.clipboard.writeText(c); toast('Adresse copiée'); } };
+  BASE = 'http://' + host + ':' + info.port;
+  const box = $('#outs'); box.innerHTML = '';
+  OUTS.forEach(o => {
+    const r = el('<div class="card" style="margin:8px 0;padding:10px"><div class="row" style="margin:0"><b style="flex:1">' + o.t + '</b></div><div class="hint" style="margin:2px 0 6px">' + o.d + '</div><code style="word-break:break-all">' + BASE + o.u + '</code><div class="row" style="margin:6px 0 0"></div></div>');
+    const bar = r.querySelector('.row:last-child');
+    const add = (label, fn, cls) => { const b = el('<button class="sm ' + (cls || '') + '">' + label + '</button>'); b.onclick = fn; bar.appendChild(b); };
+    if (o.win) add('🖥 Ouvrir en plein écran', () => openOut(o.k), 'primary');
+    add('Copier l\'adresse', () => { navigator.clipboard && navigator.clipboard.writeText(BASE + o.u); toast('Adresse copiée'); });
+    if (o.qr) add('QR code', () => qrModal(o.t, BASE + o.u));
+    box.appendChild(r);
+  });
+  const d = el('<details style="margin:8px 0"><summary class="hint" style="cursor:pointer">Calques séparés (versets, paroles, images, bandeaux)</summary></details>');
+  OUTS2.forEach(([t, u]) => { const row = el('<div class="row" style="margin:4px 0"><span style="flex:1">' + t + '</span><button class="sm">Copier</button></div>'); row.querySelector('button').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(BASE + u); toast('Adresse copiée'); }; d.appendChild(row); });
+  box.appendChild(d);
+  if (S && !S.prefs.setup.done && !buildUrls.asked) { buildUrls.asked = true; openWizard(); }
 }
+$('#wiz-open').onclick = () => openWizard();
 $('#bgo').onclick = async () => {
   const f = $('#bfile').files[0]; if (!f) return toast('Choisis un fichier');
   const qs = new URLSearchParams({ id: $('#bid').value, name: $('#bname').value, abbr: $('#babbr').value, lang: $('#blang').value });
@@ -1131,7 +1197,7 @@ function renderState() {
   document.querySelectorAll('#mlay button').forEach(b => b.classList.toggle('on', b.dataset.v === L.media.layout));
   if (document.activeElement !== $('#p-lsecs')) $('#p-lsecs').value = S.prefs.lowerSecs; $('#guide').checked = S.guide; $('#p-auto').checked = S.prefs.autoHide; $('#p-direct').checked = S.prefs.directClick;
   if (document.activeElement !== $('#bgdim')) $('#bgdim').value = Math.round((S.background.dim || 0) * 100);
-  renderPlan(); renderVSec(); renderObs(); renderLowers(); renderUpdate(); renderBackup(); renderSong(); markMedia(); syncTheme(); markVerses(false);
+  renderPlan(); renderVSec(); renderObs(); if (BASE && S.prefs.setup && !S.prefs.setup.done && !buildUrls.asked) { buildUrls.asked = true; openWizard(); } renderLowers(); renderUpdate(); renderBackup(); renderSong(); markMedia(); syncTheme(); markVerses(false);
   if (!document.querySelector('#vers input') && bibles.length) renderBibles();
   // la sélection suit le verset en direct (boutons ◀ ▶, déroulé…)
   const lp = L.verse.on ? JSON.stringify(L.verse.p) : '';
