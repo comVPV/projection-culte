@@ -1,4 +1,4 @@
-# Projection du culte — version 0.6
+# Projection du culte — version 0.7
 
 Verset, paroles de chants, images/annonces et déroulé du culte, en calques
 transparents pour OBS et vMix. Fonctionne sous Windows et Mac.
@@ -17,6 +17,16 @@ transparents pour OBS et vMix. Fonctionne sous Windows et Mac.
   Il faut que l'ordinateur de la régie ait accès à Internet à ce moment-là.
 - **Depuis une version plus ancienne (0.3 ou moins)** : décompresse la nouvelle version dans un nouveau dossier,
   puis **copie ton ancien dossier `data`** dans le nouveau (en remplaçant).
+
+## Bibles YouVersion (v0.7)
+
+Réglages › Bibles › « Bibles YouVersion » : colle la clé d'application (créée sur platform.youversion.com, usage **gratuit et non commercial**), clique sur « Charger les versions françaises », puis coche celles à activer. Elles apparaissent ensuite avec LSG et KJV dans « Versions ».
+
+- Connexion internet nécessaire la première fois : le texte est téléchargé au moment de projeter (un verset d'avance en arrière-plan), puis gardé 30 jours sur l'ordinateur (`data/yvp-cache`).
+- Sans internet, LSG, KJV et les versets déjà chargés restent disponibles.
+- La mention de droits de la version s'affiche sous le verset (sauf sur le moniteur du prédicateur).
+- Pas de recherche par mot dans ces versions : cherche dans LSG ou KJV.
+- La clé reste dans `data/state.json` sur ton ordinateur : ne la partage pas.
 
 ## Assistant de démarrage et sorties vidéo (v0.6)
 Au premier lancement, un assistant demande ton matériel (un écran, OBS, vMix, ATEM / Web Presenter, autre) et affiche les étapes de branchement avec les bonnes adresses. Il se relance depuis Réglages (« Assistant de démarrage »).

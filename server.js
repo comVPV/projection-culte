@@ -6,6 +6,7 @@ const os = require('os');
 const { WebSocketServer } = require('ws');
 const JSZip = require('jszip');
 const bible = require('./lib/bible');
+const yvp = require('./lib/yvp');
 const { Obs } = require('./lib/obs');
 
 const PORT = +process.env.PORT || 8080;
@@ -125,7 +126,7 @@ function updateObs() { obsPublic(); try { obs.apply(camZone()); } catch (e) {} }
 function persistObsCfg() {}
 function persist() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => writeJSON(STATE_FILE, { mig: MIG, theme: state.theme, prefs: state.prefs, plan: { ...state.plan, cursor: null }, lowers: state.lowers, background: state.background, obsCfg: obs.cfg }), 400);
+  saveTimer = setTimeout(() => writeJSON(STATE_FILE, { mig: MIG, theme: state.theme, prefs: state.prefs, plan: { ...state.plan, cursor: null }, lowers: state.lowers, background: state.background, obsCfg: obs.cfg, yvpCfg: yvp.savedCfg() }), 400);
 }
 
 const loadSongs = () => readJSON(SONGS_FILE, []);
@@ -334,6 +335,14 @@ function handle(cmd, a) {
       for (const k of ['enabled', 'host', 'port', 'scene', 'camSource', 'shiftX']) if (a[k] !== undefined) c[k] = k === 'enabled' ? !!a[k] : a[k];
       if (typeof a.password === 'string') c.password = a.password;
       obs.configure(c); break;
+    }
+    case 'yvp.set': {
+      const c = {};
+      if (typeof a.key === 'string') c.key = a.key;
+      if (Array.isArray(a.enabled)) c.enabled = a.enabled;
+      yvp.configure(c);
+      state.prefs.versions = state.prefs.versions.filter(id => !yvp.isRemote(id) || yvp.info(id));
+      break;
     }
     case 'setup.set': state.prefs.setup = { done: !!a.done, profile: String(a.profile || '').slice(0, 20) }; break;
     case 'step': step(a.dir > 0 ? 1 : -1, a); break;
@@ -651,9 +660,18 @@ const server = http.createServer(async (req, res) => {
         syncBackup(); broadcast();
         return send(res, 200, r);
       }
+      if (p === '/api/yvp/list' && req.method === 'GET') {
+        try { const r = await yvp.listBibles(q.get('lang') || 'fra'); return send(res, 200, { ok: true, ...r }); }
+        catch (e) { return send(res, 200, { ok: false, error: e.message, body: (e.body || '').slice(0, 300) }); }
+      }
+      if (p === '/api/yvp/test' && req.method === 'GET') {
+        try { const r = await yvp.test(q.get('id')); return send(res, 200, { ok: !!r.text, ...r }); }
+        catch (e) { return send(res, 200, { ok: false, error: e.message, body: (e.body || '').slice(0, 300) }); }
+      }
       if (p === '/api/verse' && req.method === 'GET') {
         const pr = q.get('b') != null ? { book: +q.get('b'), chapter: +q.get('c'), v1: +q.get('v1'), v2: +(q.get('v2') || q.get('v1')) } : bible.parseRef(q.get('ref'));
         if (!pr) return send(res, 200, { ok: false });
+        try { await yvp.prefetch((q.get('v') || '').split(','), pr); } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
         const versions = (q.get('v') || '').split(',').map(id => bible.getPassage(id, pr)).filter(Boolean);
         return send(res, 200, versions.length ? { ok: true, ref: bible.refLabel(pr, versions[0].lang), p: pr, versions } : { ok: false });
       }
@@ -782,10 +800,33 @@ const server = http.createServer(async (req, res) => {
 });
 
 // ---------------- WebSocket ----------------
+// Versions YouVersion : le texte est téléchargé (ou lu du cache) avant la projection ; le reste de l'appli lit ensuite de façon synchrone.
+async function prefetchFor(cmd, a) {
+  if (cmd === 'verse.show') {
+    const ids = (a.versions && a.versions.length ? a.versions : state.prefs.versions).filter(yvp.isRemote);
+    if (!ids.length) return;
+    const p = a.p && Number.isInteger(a.p.book) ? { book: a.p.book, chapter: a.p.chapter | 0, v1: a.p.v1 | 0, v2: (a.p.v2 || a.p.v1) | 0 } : bible.parseRef(a.ref);
+    await yvp.prefetch(ids, p);
+    warmNext(ids, p);
+  } else if (cmd === 'verse.nav') {
+    const v = state.live.verse;
+    if (!v.p || !v.ids || !v.ids.some(yvp.isRemote)) return;
+    const np = bible.step(v.p, a.dir, v.ids[0]);
+    if (!np) return;
+    await yvp.prefetch(v.ids, np);
+    warmNext(v.ids, np);
+  }
+}
+// charge d'avance le verset suivant et le précédent (en arrière-plan) pour que les flèches restent instantanées
+function warmNext(ids, p) {
+  for (const d of [1, -1]) { try { const n = bible.step(p, d, ids[0]); if (n) yvp.prefetch(ids, n).catch(() => {}); } catch (e) {} }
+}
+
 const wss = new WebSocketServer({ server });
 wss.on('error', () => {});
 function broadcast() {
   updateObs();
+  state.yvp = yvp.publicCfg();
   state.chrono.now = Date.now();
   const msg = JSON.stringify({ type: 'state', state });
   for (const c of wss.clients) if (c.readyState === 1) c.send(msg);
@@ -793,9 +834,10 @@ function broadcast() {
 wss.on('connection', ws => {
   state.chrono.now = Date.now();
   ws.send(JSON.stringify({ type: 'state', state }));
-  ws.on('message', raw => {
+  ws.on('message', async raw => {
     try {
       const m = JSON.parse(raw);
+      await prefetchFor(m.cmd, m.a || {});
       handle(m.cmd, m.a || {});
     } catch (e) {
       ws.send(JSON.stringify({ type: 'toast', msg: e.message }));
@@ -823,3 +865,5 @@ server.on('listening', () => {
 });
 server.listen(PORT, '0.0.0.0');
 if (saved.obsCfg) obs.configure(saved.obsCfg); else obsPublic();
+if (saved.yvpCfg) yvp.configure(saved.yvpCfg);
+state.yvp = yvp.publicCfg();

@@ -252,6 +252,15 @@
         <div class="hint">Mets le dossier dans Google Drive, Dropbox ou OneDrive pour avoir une copie hors de cet ordinateur. Chaque Bible importée y est copiée automatiquement.</div>
       </details>
 
+      <details id="yvp-box"><summary>Bibles YouVersion (versions sous licence)</summary>
+        <div class="hint" style="margin:6px 0">Ajoute des versions françaises sous licence (hors LSG 1910 et KJV, déjà installées). Il faut une connexion internet : le texte est chargé au moment de projeter, puis gardé en mémoire pour la suite. Usage <b>gratuit et non commercial</b> pour ton église.</div>
+        <div class="row"><input id="y-key" type="password" placeholder="Clé d'application YouVersion (App Key)" style="flex:1;min-width:240px"><button class="primary" id="y-save">Enregistrer la clé</button></div>
+        <div id="y-state" class="hint"></div>
+        <div class="row"><button id="y-load">Charger les versions françaises</button></div>
+        <div id="y-msg" class="hint"></div>
+        <div id="y-list"></div>
+        <div id="y-on"></div>
+      </details>
       <details><summary>Importer une Bible</summary>
         <div class="grp">
           <label>Identifiant (ex : lsg)</label><input id="bid" placeholder="lsg">
@@ -1122,6 +1131,50 @@ $('#bgo').onclick = async () => {
   } catch (e) { $('#bmsg').textContent = '✖ ' + e.message; }
 };
 
+
+// ---------- Bibles YouVersion ----------
+let YLIST = [];
+function renderYvp() {
+  if (!S || !S.yvp) return;
+  const y = S.yvp;
+  $('#y-state').textContent = y.hasKey ? '✔ Clé enregistrée' + (y.status && y.status.msg ? ' — ' + y.status.msg : '') : 'Aucune clé enregistrée';
+  const on = $('#y-on');
+  on.innerHTML = y.enabled.length ? '<div class="hint" style="margin-top:8px"><b>Versions actives</b> (elles apparaissent dans « Versions » de l\'onglet Versets) :</div>' : '';
+  y.enabled.forEach(b => {
+    const r = el('<div class="row" style="margin:4px 0"><span style="flex:1">' + esc(b.abbr) + ' <span class="hint">' + esc(b.name) + '</span></span><button class="sm">Tester</button><button class="sm">Retirer</button></div>');
+    const [t, d] = r.querySelectorAll('button');
+    t.onclick = async () => {
+      t.textContent = '…';
+      const j = await api('/api/yvp/test?id=' + encodeURIComponent(b.id));
+      t.textContent = 'Tester';
+      $('#y-msg').innerHTML = j.ok ? '✔ ' + esc(b.abbr) + ' — Jean 3:16 : « ' + esc(j.text) + ' »' : '✖ ' + esc(b.abbr) + ' : ' + esc(j.error || 'réponse vide') + (j.raw ? '<br><code style="word-break:break-all">' + esc(j.raw) + '</code>' : '') + (j.body ? '<br><code style="word-break:break-all">' + esc(j.body) + '</code>' : '');
+    };
+    d.onclick = () => { send('yvp.set', { enabled: yvpEnabled().filter(x => x.id !== b.id) }); setTimeout(async () => { bibles = await api('/api/bibles'); renderBibles(); }, 300); };
+    on.appendChild(r);
+  });
+}
+const YKEEP = {};
+function yvpEnabled() { return (S.yvp.enabled || []).map(b => YKEEP[b.id] || b); }
+$('#y-save').onclick = () => { const k = $('#y-key').value.trim(); if (!k) return toast('Colle ta clé d\'application'); send('yvp.set', { key: k }); $('#y-key').value = ''; toast('Clé enregistrée'); };
+$('#y-load').onclick = async () => {
+  $('#y-msg').textContent = 'Chargement de la liste…'; $('#y-list').innerHTML = '';
+  const j = await api('/api/yvp/list?lang=fra');
+  if (!j.ok) { $('#y-msg').innerHTML = '✖ ' + esc(j.error || 'échec') + (j.body ? '<br><code style="word-break:break-all">' + esc(j.body) + '</code>' : ''); return; }
+  YLIST = j.bibles;
+  $('#y-msg').textContent = YLIST.length ? YLIST.length + ' version(s) trouvée(s). Coche celles à activer :' : 'Aucune version française trouvée pour cette clé.';
+  const act = new Set(S.yvp.enabled.map(b => b.id));
+  YLIST.forEach(b => {
+    const l = el('<label style="display:block;margin:4px 0"><input type="checkbox" ' + (act.has(b.id) ? 'checked' : '') + '> <b>' + esc(b.abbr) + '</b> <span class="hint">' + esc(b.name) + '</span></label>');
+    l.querySelector('input').onchange = ev => {
+      const cur = yvpEnabled().filter(x => x.id !== b.id);
+      if (ev.target.checked) { YKEEP[b.id] = { id: b.id, abbr: b.abbr, name: b.name, lang: 'fr', notice: b.notice }; cur.push(YKEEP[b.id]); }
+      send('yvp.set', { enabled: cur });
+      setTimeout(async () => { bibles = await api('/api/bibles'); renderBibles(); }, 300);
+    };
+    $('#y-list').appendChild(l);
+  });
+};
+
 // ---------- mise à jour ----------
 function renderUpdate() {
   const u = S.update;
@@ -1197,7 +1250,7 @@ function renderState() {
   document.querySelectorAll('#mlay button').forEach(b => b.classList.toggle('on', b.dataset.v === L.media.layout));
   if (document.activeElement !== $('#p-lsecs')) $('#p-lsecs').value = S.prefs.lowerSecs; $('#guide').checked = S.guide; $('#p-auto').checked = S.prefs.autoHide; $('#p-direct').checked = S.prefs.directClick;
   if (document.activeElement !== $('#bgdim')) $('#bgdim').value = Math.round((S.background.dim || 0) * 100);
-  renderPlan(); renderVSec(); renderObs(); if (BASE && S.prefs.setup && !S.prefs.setup.done && !buildUrls.asked) { buildUrls.asked = true; openWizard(); } renderLowers(); renderUpdate(); renderBackup(); renderSong(); markMedia(); syncTheme(); markVerses(false);
+  renderPlan(); renderVSec(); renderObs(); renderYvp(); if (BASE && S.prefs.setup && !S.prefs.setup.done && !buildUrls.asked) { buildUrls.asked = true; openWizard(); } renderLowers(); renderUpdate(); renderBackup(); renderSong(); markMedia(); syncTheme(); markVerses(false);
   if (!document.querySelector('#vers input') && bibles.length) renderBibles();
   // la sélection suit le verset en direct (boutons ◀ ▶, déroulé…)
   const lp = L.verse.on ? JSON.stringify(L.verse.p) : '';
