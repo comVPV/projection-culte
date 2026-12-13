@@ -87,7 +87,7 @@ const state = {
   obs: { cfg: {}, status: {} },
   guide: false,
   fonts: [],
-  background: { src: '', type: '', dim: 0.35, ...(saved.background || {}) },
+  background: { src: '', type: '', dim: 0.35, targets: ['screen'], ...(saved.background || {}) },
 };
 if (saved.prefs) {
   if (saved.prefs.verse) state.live.verse.layout = saved.prefs.verse;
@@ -324,6 +324,11 @@ function handle(cmd, a) {
       if (!/^https?:\/\/[^\s]+$/i.test(u)) throw new Error('Lien invalide : il doit commencer par http:// ou https://');
       if (u.length > 1000) throw new Error('Lien trop long');
       state.background = { ...state.background, src: u, type: 'stream' };
+      break;
+    }
+    case 'bg.targets': {
+      const ok = ['screen', 'monitor', 'green', 'black', 'checker', 'live'];
+      state.background.targets = [...new Set((a.targets || []).filter(t => ok.includes(t)))];
       break;
     }
     case 'bg.clear': state.background = { ...state.background, src: '', type: '' }; break;

@@ -111,7 +111,9 @@ function streamKind(u) {
 const MONITOR = q.get('monitor') === '1';   // moniteur prédicateur : verset en plein écran uniquement
 const SCREEN = q.get('screen') === '1';     // écran auxiliaire : fond vidéo/image opaque
 const PREVIEW = q.get('preview') === '1';   // aperçu dans la régie : vidéo muette
-const only = MONITOR ? 'mon' : (q.get('layer') || 'all');   // moniteur : versets + annonces
+const only = MONITOR ? 'mon' : (q.get('layer') || 'all');
+// nom de cette sortie, pour le choix « afficher le fond sur… »
+const OUTKEY = MONITOR ? 'monitor' : SCREEN ? 'screen' : ({ green: 'green', black: 'black', checker: 'checker' }[q.get('bg')] || 'live');   // moniteur : versets + annonces
 document.body.classList.add('bg-' + (q.get('bg') || (SCREEN || MONITOR ? 'black' : 'transparent')));
 
 const stage = document.getElementById('stage');
@@ -195,7 +197,8 @@ function render(S) {
 
   // --- fond (écran auxiliaire uniquement)
   const bgl = document.getElementById('bgl');
-  if (SCREEN) {
+  const bgT = (S.background && Array.isArray(S.background.targets)) ? S.background.targets : ['screen'];
+  if ((only === 'all' || only === 'mon') && bgT.includes(OUTKEY)) {
     bgl.style.display = 'block';
     const B = S.background || {}, vid = bgl.querySelector('video'), im = bgl.querySelector('img'), fr = bgl.querySelector('iframe');
     bgl.querySelector('.dim').style.opacity = B.dim == null ? 0.35 : B.dim;
@@ -230,7 +233,7 @@ function render(S) {
       vid.style.display = 'none'; vid.dataset.src = ''; clearVid(); im.style.display = 'block';
       if (im.getAttribute('src') !== B.src) im.src = B.src;
     } else { fr.style.display = 'none'; if (fr.dataset.src) { fr.dataset.src = ''; fr.removeAttribute('src'); } vid.style.display = 'none'; im.style.display = 'none'; vid.dataset.src = ''; clearVid(); }
-  }
+  } else { bgl.style.display = 'none'; const v0 = bgl.querySelector('video'), f0 = bgl.querySelector('iframe'); if (v0.getAttribute('src') || v0.dataset.src) { v0.dataset.src = ''; if (HLS) { HLS.destroy(); HLS = null; } v0.removeAttribute('src'); v0.load(); } if (f0.dataset.src) { f0.dataset.src = ''; f0.removeAttribute('src'); } }
 
   // --- médias (image, vidéo ou fiche d'annonce)
   const M = S.live.media, mEl = document.getElementById('media');

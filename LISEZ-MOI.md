@@ -25,6 +25,7 @@ Onglet Images › « Fond pour écrans auxiliaires » : colle un lien et clique 
 - Liens acceptés : YouTube, Vimeo (lecteur intégré, sans son), flux HLS `.m3u8`, fichier `.mp4` / `.webm`, ou une page web qui accepte d'être intégrée.
 - Un direct YouTube garde 10 à 30 secondes de retard. Pour un retard faible, utilise un flux HLS local ou une entrée vidéo (ATEM, carte de capture).
 - Les liens RTMP, RTSP, SRT et NDI ne se lisent pas dans un navigateur.
+- Tu choisis les sorties qui affichent le fond (cases « Afficher le fond sur ») : écran de l'église (par défaut), moniteur du prédicateur, live fond vert, live fond noir, sortie transparente. Ne coche pas fond vert ni transparente si tu les incrustes dans l'ATEM.
 - « Aucun fond » retire le lien.
 
 ## Bibles YouVersion (v0.7)

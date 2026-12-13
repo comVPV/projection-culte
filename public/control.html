@@ -170,9 +170,15 @@
       <div class="grid" id="mgrid"></div>
 
       <div class="lbl" style="margin-top:18px">🎞 Fond pour écrans auxiliaires (vidéo en boucle ou image)</div>
-      <div class="hint">Uniquement sur la sortie « écran auxiliaire » (Réglages). Bouton « Fond » sur une image ou une vidéo ci-dessus. Les paroles et versets passent par-dessus.</div>
+      <div class="hint">Choisis ci-dessous sur quelles sorties le fond s'affiche (par défaut : écran de l'église). Bouton « Fond » sur une image ou une vidéo ci-dessus. Les paroles et versets passent par-dessus.</div>
       <div class="row"><input id="bgurl" placeholder="🔗 Lien vidéo : YouTube, Vimeo, flux .m3u8 (HLS) ou fichier .mp4" style="flex:1;min-width:240px"><button id="bgurlgo" class="sm primary">Utiliser ce lien</button></div>
-      <div class="hint" id="bgurlinfo">Le lien devient le fond de l'écran auxiliaire : l'appli affiche seulement les versets, paroles et bandeaux par-dessus. Les liens RTMP, RTSP et SRT ne sont pas lisibles dans un navigateur.</div>
+      <div class="row" id="bgt" style="gap:14px"><span class="hint">Afficher le fond sur :</span>
+        <label class="hint"><input type="checkbox" value="screen" style="width:auto"> Écran de l'église</label>
+        <label class="hint"><input type="checkbox" value="monitor" style="width:auto"> Moniteur du prédicateur</label>
+        <label class="hint"><input type="checkbox" value="green" style="width:auto"> Live fond vert</label>
+        <label class="hint"><input type="checkbox" value="black" style="width:auto"> Live fond noir</label>
+        <label class="hint"><input type="checkbox" value="live" style="width:auto"> Sortie transparente</label></div>
+      <div class="hint" id="bgurlinfo">Le lien devient le fond des sorties cochées : l'appli affiche seulement les versets, paroles et bandeaux par-dessus. ⚠ Ne coche pas « fond vert » ou « transparente » si tu les incrustes dans l'ATEM : le fond cacherait la caméra. Les liens RTMP, RTSP et SRT ne sont pas lisibles dans un navigateur.</div>
       <div class="row"><button id="bgnone" class="sm">Aucun fond</button>
         <label class="hint" style="flex:1">Assombrir : <input type="range" id="bgdim" min="0" max="90" step="5" style="width:60%;vertical-align:middle"></label></div>
     </div>
@@ -741,6 +747,7 @@ $('#mupf').onchange = async e => {
 };
 $('#mgo').onclick = () => { if (!selMedia) return toast('Touche une image ou une vidéo pour la choisir'); send('media.show', { src: selMedia.url, name: selMedia.name, announce: annOn() }); };
 $('#mhide').onclick = () => send('media.hide');
+document.querySelectorAll('#bgt input').forEach(i => i.onchange = () => send('bg.targets', { targets: [...document.querySelectorAll('#bgt input:checked')].map(x => x.value) }));
 $('#bgurlgo').onclick = () => { const u = $('#bgurl').value.trim(); if (!u) return toast('Colle un lien vidéo'); send('bg.stream', { url: u }); toast('Lien défini comme fond (écran auxiliaire)'); };
 $('#bgnone').onclick = () => send('bg.clear');
 $('#bgdim').oninput = e => send('bg.dim', { value: e.target.value / 100 });
@@ -1255,6 +1262,7 @@ function renderState() {
   document.querySelectorAll('#mlay button').forEach(b => b.classList.toggle('on', b.dataset.v === L.media.layout));
   if (document.activeElement !== $('#p-lsecs')) $('#p-lsecs').value = S.prefs.lowerSecs; $('#guide').checked = S.guide; $('#p-auto').checked = S.prefs.autoHide; $('#p-direct').checked = S.prefs.directClick;
   if (document.activeElement !== $('#bgdim')) $('#bgdim').value = Math.round((S.background.dim || 0) * 100);
+  { const tg = S.background.targets || ['screen']; document.querySelectorAll('#bgt input').forEach(i => { i.checked = tg.includes(i.value); }); }
   if (document.activeElement !== $('#bgurl')) $('#bgurl').value = S.background.type === 'stream' ? S.background.src : '';
   renderPlan(); renderVSec(); renderObs(); renderYvp(); if (BASE && S.prefs.setup && !S.prefs.setup.done && !buildUrls.asked) { buildUrls.asked = true; openWizard(); } renderLowers(); renderUpdate(); renderBackup(); renderSong(); markMedia(); syncTheme(); markVerses(false);
   if (!document.querySelector('#vers input') && bibles.length) renderBibles();
