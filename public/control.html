@@ -661,21 +661,23 @@ function songPreview() {
   $('#eprev-t').textContent = list.length ? 'Aperçu : ' + list.length + ' diapo' + (list.length > 1 ? 's' : '') : '';
   window.__eprevList = list;
   $('#eprev').innerHTML = list.map(x => '<div class="dia">' + (x.label ? '<div class="lab">' + esc(x.label) + '</div>' : '') + esc(x.text) + '</div>').join('');
-  $('#eprev').querySelectorAll('.dia').forEach((d, i) => d.onclick = () => { const x = list[i]; pvPick = { lines: x.text.split('\n'), label: x.label, i, total: list.length, title: $('#etitle').value }; pushPvw(); });
-  if (list.length && !pvPick) { pvPick = { lines: list[0].text.split('\n'), label: list[0].label, i: 0, total: list.length, title: $('#etitle').value }; }
+  $('#eprev').querySelectorAll('.dia').forEach((d, i) => d.onclick = () => { const x = list[i]; pvPick = { edit: true, lines: x.text.split('\n'), label: x.label, i, total: list.length, title: $('#etitle').value }; pushPvw(); });
+  // l'aperçu suit toujours le chant en cours de modification (jamais un autre chant) et se met à jour à chaque frappe
+  const k = list.length ? Math.min(pvPick && pvPick.edit ? pvPick.i : 0, list.length - 1) : -1;
+  pvPick = k >= 0 ? { edit: true, lines: list[k].text.split('\n'), label: list[k].label, i: k, total: list.length, title: $('#etitle').value } : null;
   pushPvw();
   return list;
 }
 ['#etext', '#eper', '#eauto'].forEach(id => { $(id).oninput = songPreview; $(id).onchange = songPreview; });
 function editSong(s) {
-  editId = s ? s.id : null; $('#etitle').value = s ? s.title : '';
+  editId = s ? s.id : null; pvPick = null; $('#etitle').value = s ? s.title : '';
   $('#etext').value = s ? s.sections.map((t, i) => ((s.labels || [])[i] ? '[' + s.labels[i] + ']\n' : '') + t).join('\n\n') : '';
   $('#eauto').checked = !s; $('#eper').value = '2';
   $('#edel').style.display = s ? '' : 'none'; $('#songview').style.display = 'none'; $('#songedit').style.display = ''; syncCtl();
   songPreview();
 }
 $('#snew').onclick = () => editSong(null);
-$('#ecancel').onclick = () => { $('#songview').style.display = ''; $('#songedit').style.display = 'none'; syncCtl(); };
+$('#ecancel').onclick = () => { pvPick = null; $('#songview').style.display = ''; $('#songedit').style.display = 'none'; syncCtl(); };
 $('#esave').onclick = async () => {
   try {
     const list = songPreview();

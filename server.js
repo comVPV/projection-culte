@@ -78,7 +78,7 @@ const state = {
     lower: { on: false, title: '', sub: '', sec: '', until: 0 },
   },
   theme: mergeTheme(saved.theme),
-  prefs: { versions: ['lsg1910', 'kjv'], autoHide: true, directClick: false, backupDir: '', lowerSecs: 30, setup: { done: false, profile: '' }, ...(saved.prefs || {}) },
+  prefs: { versions: ['lsg1910', 'kjv'], autoHide: false, directClick: false, backupDir: '', lowerSecs: 30, setup: { done: false, profile: '' }, ...(saved.prefs || {}) },
   plan: normPlan(saved.plan),
   lowers: Array.isArray(saved.lowers) ? saved.lowers : [],
   chrono: { running: false, base: 0, startedAt: 0, visible: true, now: 0 },
@@ -100,12 +100,14 @@ function refreshFonts() { state.fonts = fs.readdirSync(FONTS).filter(f => FONT_E
 refreshFonts();
 
 // Migration v0.5 : nouveau chrono (bas centre, plus grand, avec fond) et Bibles par défaut
-const MIG = 5;
-if ((saved.mig || 0) < MIG) {
+const MIG = 6;
+if ((saved.mig || 0) < 5) {
   state.theme.monitor.chronoPos = 'bc'; state.theme.monitor.chronoSize = Math.max(90, +state.theme.monitor.chronoSize || 0);
   const v = state.prefs.versions;
   if (!Array.isArray(v) || !v.length || (v.length === 1 && v[0] === 'kjv')) state.prefs.versions = ['lsg1910', 'kjv'];
 }
+// Migration v0.7.1 : les versets (paroles, images) ne disparaissent plus quand on change d'onglet
+if ((saved.mig || 0) < 6) state.prefs.autoHide = false;
 let saveTimer = null;
 let obsT = null;
 const obs = new Obs(st => { state.obs.status = st; clearTimeout(obsT); obsT = setTimeout(() => broadcast(), 50); });
