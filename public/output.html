@@ -15,6 +15,7 @@
 
   /* ---------- Fond (écrans auxiliaires : ?screen=1) ---------- */
   #bgl { position: absolute; inset: 0; background: #000; display: none; }
+  #bgl iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; }
   #bgl video, #bgl img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
   #bgl .dim { position: absolute; inset: 0; background: #000; }
 
@@ -78,10 +79,11 @@
   #guide { position: absolute; border: 6px dashed #00e676; background: rgba(0,230,118,.12); color: #00e676; font: 700 34px Arial; display: none;
     align-items: center; justify-content: center; text-align: center; transition: all .4s ease; box-sizing: border-box; }
 </style>
+<script src="/vendor/hls.min.js"></script>
 </head>
 <body>
 <div id="stage">
-  <div id="bgl"><video muted loop autoplay playsinline></video><img alt=""><div class="dim"></div></div>
+  <div id="bgl"><video muted loop autoplay playsinline></video><iframe allow="autoplay; fullscreen" referrerpolicy="no-referrer-when-downgrade"></iframe><img alt=""><div class="dim"></div></div>
   <div id="media" class="layer"><div class="panel"></div><img class="img" alt=""><video class="vid" playsinline preload="auto"></video><div class="card"><div class="ci"></div></div></div>
   <div id="verse" class="layer lower"><div class="box"><div class="in"></div></div></div>
   <div id="lyrics" class="layer bottom"><div class="box"></div></div>
@@ -91,6 +93,21 @@
 </div>
 <script>
 const q = new URLSearchParams(location.search);
+
+// Lien vidéo comme fond : YouTube / Vimeo (lecteur intégré), flux HLS (.m3u8), vidéo directe (.mp4, .webm), sinon page web intégrée
+let HLS = null;
+function streamKind(u) {
+  let x; try { x = new URL(u); } catch (e) { return { type: 'video' }; }
+  const h = x.hostname.replace(/^www\./, ''), path = x.pathname;
+  let id = '';
+  if (h === 'youtu.be') id = path.slice(1).split('/')[0];
+  else if (/(^|\.)youtube\.com$/.test(h) || h === 'youtube-nocookie.com') id = x.searchParams.get('v') || (/^\/(embed|live|shorts)\/([\w-]{6,})/.exec(path) || [])[2] || '';
+  if (id) return { type: 'iframe', url: 'https://www.youtube.com/embed/' + id + '?autoplay=1&mute=1&controls=0&loop=1&playlist=' + id + '&modestbranding=1&rel=0&playsinline=1' };
+  if (h === 'vimeo.com' || h === 'player.vimeo.com') { const m = /(\d{5,})/.exec(path); if (m) return { type: 'iframe', url: 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1&muted=1&background=1&loop=1' }; }
+  if (/\.m3u8$/i.test(path)) return { type: 'hls' };
+  if (/\.(mp4|webm|mov|m4v|ogv)$/i.test(path)) return { type: 'video' };
+  return { type: 'iframe', url: u };
+}
 const MONITOR = q.get('monitor') === '1';   // moniteur prédicateur : verset en plein écran uniquement
 const SCREEN = q.get('screen') === '1';     // écran auxiliaire : fond vidéo/image opaque
 const PREVIEW = q.get('preview') === '1';   // aperçu dans la régie : vidéo muette
@@ -180,16 +197,39 @@ function render(S) {
   const bgl = document.getElementById('bgl');
   if (SCREEN) {
     bgl.style.display = 'block';
-    const B = S.background || {}, vid = bgl.querySelector('video'), im = bgl.querySelector('img');
+    const B = S.background || {}, vid = bgl.querySelector('video'), im = bgl.querySelector('img'), fr = bgl.querySelector('iframe');
     bgl.querySelector('.dim').style.opacity = B.dim == null ? 0.35 : B.dim;
-    if (B.src && B.type === 'video') {
-      im.style.display = 'none'; vid.style.display = 'block';
+    const clearVid = () => { if (vid.getAttribute('src') || vid.srcObject) { if (HLS) { HLS.destroy(); HLS = null; } vid.removeAttribute('src'); vid.load(); } };
+    if (B.src && B.type === 'stream') {
+      im.style.display = 'none';
+      const k = streamKind(B.src);
+      if (k.type === 'iframe') {
+        clearVid(); vid.style.display = 'none'; fr.style.display = 'block';
+        if (fr.dataset.src !== k.url) { fr.dataset.src = k.url; fr.src = k.url; }
+      } else {
+        fr.style.display = 'none'; if (fr.dataset.src) { fr.dataset.src = ''; fr.removeAttribute('src'); }
+        vid.style.display = 'block'; vid.loop = k.type !== 'hls';
+        if (vid.dataset.src !== B.src) {
+          clearVid(); vid.dataset.src = B.src;
+          if (k.type === 'hls' && !vid.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
+            HLS = new Hls({ lowLatencyMode: true, liveSyncDurationCount: 2, liveMaxLatencyDurationCount: 5 });
+            HLS.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) { try { d.type === Hls.ErrorTypes.NETWORK_ERROR ? HLS.startLoad() : HLS.recoverMediaError(); } catch (x) {} } });
+            HLS.loadSource(B.src); HLS.attachMedia(vid);
+          } else vid.src = B.src;
+        }
+        vid.play().catch(() => {});
+      }
+    } else if (B.src && B.type === 'video') {
+      fr.style.display = 'none'; if (fr.dataset.src) { fr.dataset.src = ''; fr.removeAttribute('src'); }
+      vid.dataset.src = ''; if (HLS) { HLS.destroy(); HLS = null; }
+      im.style.display = 'none'; vid.style.display = 'block'; vid.loop = true;
       if (vid.getAttribute('src') !== B.src) vid.src = B.src;
       vid.play().catch(() => {});
     } else if (B.src) {
-      vid.style.display = 'none'; vid.removeAttribute('src'); vid.load(); im.style.display = 'block';
+      fr.style.display = 'none'; if (fr.dataset.src) { fr.dataset.src = ''; fr.removeAttribute('src'); }
+      vid.style.display = 'none'; vid.dataset.src = ''; clearVid(); im.style.display = 'block';
       if (im.getAttribute('src') !== B.src) im.src = B.src;
-    } else { vid.style.display = 'none'; im.style.display = 'none'; if (vid.getAttribute('src')) { vid.removeAttribute('src'); vid.load(); } }
+    } else { fr.style.display = 'none'; if (fr.dataset.src) { fr.dataset.src = ''; fr.removeAttribute('src'); } vid.style.display = 'none'; im.style.display = 'none'; vid.dataset.src = ''; clearVid(); }
   }
 
   // --- médias (image, vidéo ou fiche d'annonce)

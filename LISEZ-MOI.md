@@ -18,6 +18,15 @@ transparents pour OBS et vMix. Fonctionne sous Windows et Mac.
 - **Depuis une version plus ancienne (0.3 ou moins)** : décompresse la nouvelle version dans un nouveau dossier,
   puis **copie ton ancien dossier `data`** dans le nouveau (en remplaçant).
 
+## Lien vidéo comme fond (v0.7.2)
+
+Onglet Images › « Fond pour écrans auxiliaires » : colle un lien et clique sur « Utiliser ce lien ». Il devient le fond de la sortie « écran auxiliaire » ; l'appli n'affiche que les versets, paroles et bandeaux par-dessus.
+
+- Liens acceptés : YouTube, Vimeo (lecteur intégré, sans son), flux HLS `.m3u8`, fichier `.mp4` / `.webm`, ou une page web qui accepte d'être intégrée.
+- Un direct YouTube garde 10 à 30 secondes de retard. Pour un retard faible, utilise un flux HLS local ou une entrée vidéo (ATEM, carte de capture).
+- Les liens RTMP, RTSP, SRT et NDI ne se lisent pas dans un navigateur.
+- « Aucun fond » retire le lien.
+
 ## Bibles YouVersion (v0.7)
 
 Réglages › Bibles › « Bibles YouVersion » : colle la clé d'application (créée sur platform.youversion.com, usage **gratuit et non commercial**), clique sur « Charger les versions françaises », puis coche celles à activer. Elles apparaissent ensuite avec LSG et KJV dans « Versions ».

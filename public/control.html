@@ -171,6 +171,8 @@
 
       <div class="lbl" style="margin-top:18px">🎞 Fond pour écrans auxiliaires (vidéo en boucle ou image)</div>
       <div class="hint">Uniquement sur la sortie « écran auxiliaire » (Réglages). Bouton « Fond » sur une image ou une vidéo ci-dessus. Les paroles et versets passent par-dessus.</div>
+      <div class="row"><input id="bgurl" placeholder="🔗 Lien vidéo : YouTube, Vimeo, flux .m3u8 (HLS) ou fichier .mp4" style="flex:1;min-width:240px"><button id="bgurlgo" class="sm primary">Utiliser ce lien</button></div>
+      <div class="hint" id="bgurlinfo">Le lien devient le fond de l'écran auxiliaire : l'appli affiche seulement les versets, paroles et bandeaux par-dessus. Les liens RTMP, RTSP et SRT ne sont pas lisibles dans un navigateur.</div>
       <div class="row"><button id="bgnone" class="sm">Aucun fond</button>
         <label class="hint" style="flex:1">Assombrir : <input type="range" id="bgdim" min="0" max="90" step="5" style="width:60%;vertical-align:middle"></label></div>
     </div>
@@ -739,6 +741,7 @@ $('#mupf').onchange = async e => {
 };
 $('#mgo').onclick = () => { if (!selMedia) return toast('Touche une image ou une vidéo pour la choisir'); send('media.show', { src: selMedia.url, name: selMedia.name, announce: annOn() }); };
 $('#mhide').onclick = () => send('media.hide');
+$('#bgurlgo').onclick = () => { const u = $('#bgurl').value.trim(); if (!u) return toast('Colle un lien vidéo'); send('bg.stream', { url: u }); toast('Lien défini comme fond (écran auxiliaire)'); };
 $('#bgnone').onclick = () => send('bg.clear');
 $('#bgdim').oninput = e => send('bg.dim', { value: e.target.value / 100 });
 $('#vplay').onclick = () => send('media.video', { playing: !S.live.media.video.playing });
@@ -1252,6 +1255,7 @@ function renderState() {
   document.querySelectorAll('#mlay button').forEach(b => b.classList.toggle('on', b.dataset.v === L.media.layout));
   if (document.activeElement !== $('#p-lsecs')) $('#p-lsecs').value = S.prefs.lowerSecs; $('#guide').checked = S.guide; $('#p-auto').checked = S.prefs.autoHide; $('#p-direct').checked = S.prefs.directClick;
   if (document.activeElement !== $('#bgdim')) $('#bgdim').value = Math.round((S.background.dim || 0) * 100);
+  if (document.activeElement !== $('#bgurl')) $('#bgurl').value = S.background.type === 'stream' ? S.background.src : '';
   renderPlan(); renderVSec(); renderObs(); renderYvp(); if (BASE && S.prefs.setup && !S.prefs.setup.done && !buildUrls.asked) { buildUrls.asked = true; openWizard(); } renderLowers(); renderUpdate(); renderBackup(); renderSong(); markMedia(); syncTheme(); markVerses(false);
   if (!document.querySelector('#vers input') && bibles.length) renderBibles();
   // la sélection suit le verset en direct (boutons ◀ ▶, déroulé…)

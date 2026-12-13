@@ -319,6 +319,13 @@ function handle(cmd, a) {
       break;
     case 'versions.set': state.prefs.versions = a.versions || []; break;
     case 'bg.set': state.background = { ...state.background, src: a.src, type: a.type === 'video' ? 'video' : 'image' }; break;
+    case 'bg.stream': {
+      const u = String(a.url || '').trim();
+      if (!/^https?:\/\/[^\s]+$/i.test(u)) throw new Error('Lien invalide : il doit commencer par http:// ou https://');
+      if (u.length > 1000) throw new Error('Lien trop long');
+      state.background = { ...state.background, src: u, type: 'stream' };
+      break;
+    }
     case 'bg.clear': state.background = { ...state.background, src: '', type: '' }; break;
     case 'bg.dim': state.background.dim = Math.max(0, Math.min(0.9, +a.value || 0)); break;
     case 'guide.set': state.guide = !!a.on; break;
